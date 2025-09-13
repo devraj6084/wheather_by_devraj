@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Weather Checker</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: Arial, sans-serif;
+      color: #fff;
+      text-align: center;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      transition: background-image 0.5s ease-in-out;
+    }
+
+    .overlay {
+      background: rgba(0, 0, 0, 0.4);
+      position: absolute;
+      top:0; left:0;
+      width:100%; height:100%;
+      z-index: 1;
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    input[type="text"] {
+      width: 280px;
+      padding: 10px;
+      font-size: 16px;
+      border-radius: 4px;
+      border: none;
+      z-index: 2;
+      position: relative;
+    }
+
+    .suggestions {
+      width: 280px;
+      margin-top: 5px;
+      background-color: rgba(255,255,255,0.95);
+      color: #000;
+      border-radius: 4px;
+      max-height: 200px;
+      overflow-y: auto;
+      position: absolute;
+      top: 180px;
+      display: none;
+      z-index: 10;
+    }
+
+    .suggestion-item {
+      padding: 8px;
+      cursor: pointer;
+    }
+
+    .suggestion-item:hover {
+      background-color: #ddd;
+    }
+
+    .weather-info {
+      margin-top: 30px;
+      background: rgba(0,0,0,0.5);
+      padding: 20px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 400px;
+    }
+
+    .weather-info h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .weather-info p {
+      margin: 5px 0;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="overlay"></div>
+
+  <div class="container">
+    <h1>Weather Checker</h1>
+    <input type="text" id="locationInput" placeholder="Enter location..." autocomplete="off">
+    <div class="suggestions" id="suggestions"></div>
+
+    <div class="weather-info" id="weatherInfo" style="display:none;">
+      <h2 id="placeName"></h2>
+      <p id="temp"></p>
+      <p id="condition"></p>
+      <p id="humidity"></p>
+      <p id="wind"></p>
+    </div>
+  </div>
+
+  <script>
+    const apiKey = '5a74c4deec474b9497f62315251309';
+    const input = document.getElementById('locationInput');
+    const suggestionsDiv = document.getElementById('suggestions');
+    const weatherInfoDiv = document.getElementById('weatherInfo');
+    const placeNameP = document.getElementById('placeName');
+    const tempP = document.getElementById('temp');
+    const conditionP = document.getElementById('condition');
+    const humidityP = document.getElementById('humidity');
+    const windP = document.getElementById('wind');
+
+    let debounceTimer;
+
+    input.addEventListener('input', function() {
+      const q = input.value.trim();
+      if (q.length < 1) {
+        suggestionsDiv.innerHTML = '';
+        suggestionsDiv.style.display = 'none';
+        return;
+      }
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => fetchSuggestions(q), 300);
+    });
+
+    function fetchSuggestions(query) {
+      fetch(`https://api.weatherapi.com/v1/search.json?key=${apiKey}&q=${encodeURIComponent(query)}`)
+        .then(response => response.json())
+        .then(data => {
+          if (data.length === 0) {
+            suggestionsDiv.style.display = 'none';
+          } else {
+            showSuggestions(data);
+          }
+        })
+        .catch(() => {
+          suggestionsDiv.style.display = 'none';
+        });
+    }
+
+    function showSuggestions(locations) {
+      suggestionsDiv.innerHTML = '';
+      locations.forEach(loc => {
+        const div = document.createElement('div');
+        div.className = 'suggestion-item';
+        div.textContent = `${loc.name}, ${loc.region}, ${loc.country}`;
+        div.onclick = () => {
+          input.value = `${loc.name}, ${loc.region}, ${loc.country}`;
+          suggestionsDiv.style.display = 'none';
+          getWeather(loc.name);
+        };
+        suggestionsDiv.appendChild(div);
+      });
+      suggestionsDiv.style.display = 'block';
+    }
+
+    function getWeather(location) {
+      fetch(`https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${encodeURIComponent(location)}&aqi=yes`)
+        .then(response => response.json())
+        .then(data => {
+          displayWeather(data);
+        })
+        .catch(() => {
+          alert('Failed to get weather data.');
+        });
+    }
+
+    function displayWeather(data) {
+      const loc = data.location;
+      const cur = data.current;
+      placeNameP.textContent = `${loc.name}, ${loc.region}, ${loc.country}`;
+      tempP.textContent = `Temperature: ${cur.temp_c} °C`;
+      conditionP.textContent = `Condition: ${cur.condition.text}`;
+      humidityP.textContent = `Humidity: ${cur.humidity} %`;
+      windP.textContent = `Wind: ${cur.wind_kph} kph`;
+      weatherInfoDiv.style.display = 'block';
+      setBackground(cur.condition.text);
+    }
+
+    function setBackground(conditionText) {
+      const condition = conditionText.toLowerCase();
+      let bgUrl = '';
+
+      if (condition.includes('rain')) {
+        bgUrl = 'https://images.unsplash.com/photo-1527761939622-911ac8bac81f';
+      } else if (condition.includes('cloud')) {
+        bgUrl = 'https://images.unsplash.com/photo-1502082553048-f009c37129b9';
+      } else if (condition.includes('sun') || condition.includes('clear')) {
+        bgUrl = 'https://images.unsplash.com/photo-1501973801540-537f08ccae7b';
+      } else if (condition.includes('snow')) {
+        bgUrl = 'https://images.unsplash.com/photo-1606017759871-9e3513f8c997';
+      } else {
+        bgUrl = 'https://images.unsplash.com/photo-1498924160984-4b6cbae0e7c9';
+      }
+
+      // Set the background image directly (no query params that were breaking it)
+      document.body.style.backgroundImage = `url('${bgUrl}')`;
+    }
+
+    document.addEventListener('click', function (e) {
+      if (!input.contains(e.target) && !suggestionsDiv.contains(e.target)) {
+        suggestionsDiv.style.display = 'none';
+      }
+    });
+
+    input.addEventListener('keydown', function(event) {
+      if (event.key === 'Enter') {
+        const loc = input.value.trim();
+        if (loc) {
+          suggestionsDiv.style.display = 'none';
+          getWeather(loc);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
